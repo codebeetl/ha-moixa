@@ -1,10 +1,16 @@
 {
   "domain": "moixa",
   "name": "Moixa",
+  "categories": [
+    "energy.solar_batteries"
+  ],
   "codeowners": [
     "@codebeetl"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "documentation": "https://github.com/codebeetl/ha-moixa",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
