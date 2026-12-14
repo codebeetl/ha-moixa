@@ -20,5 +20,5 @@
     "aws-requests-auth>=0.4.3",
     "boto3>=1.42.97"
   ],
-  "version": "0.3.3"
+  "version": "0.3.4"
 }
