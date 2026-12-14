@@ -109,6 +109,12 @@
   "exceptions": {
     "no_loaded_entries": {
       "message": "No Moixa account is loaded."
+    },
+    "api_error": {
+      "message": "The Moixa API request failed. Check the Home Assistant logs."
+    },
+    "invalid_request": {
+      "message": "Moixa rejected the request: {error}"
     }
   }
 }

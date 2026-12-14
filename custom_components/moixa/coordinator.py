@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import logging
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 
-from requests import HTTPError
+from requests import HTTPError, RequestException
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -234,13 +235,29 @@ class MoixaCoordinator(DataUpdateCoordinator[MoixaData]):
             **parsed,
         )
 
+    async def _async_write[T](self, write: Callable[[], T]) -> None:
+        """Run a client write, map its errors to Home Assistant errors, then refresh."""
+        try:
+            await self.hass.async_add_executor_job(write)
+        except (MoixaAuthError, RequestException) as err:
+            _LOGGER.error("Moixa write failed: %s", err)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="api_error"
+            ) from err
+        except MoixaError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_request",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        await self.async_request_refresh()
+
     async def async_set_operation_mode(self, mode: str) -> None:
         """Set the battery operation mode and refresh coordinator data."""
         assert self._client is not None
-        await self.hass.async_add_executor_job(
-            self._client.set_device_operation_mode, self.battery_device_id, mode
+        await self._async_write(
+            lambda: self._client.set_device_operation_mode(self.battery_device_id, mode)
         )
-        await self.async_request_refresh()
 
     async def async_add_schedule_intent(
         self,
@@ -253,7 +270,7 @@ class MoixaCoordinator(DataUpdateCoordinator[MoixaData]):
     ) -> None:
         """Insert a new intent slot into the weekly schedule."""
         assert self._client is not None
-        await self.hass.async_add_executor_job(
+        await self._async_write(
             lambda: self._client.add_schedule_intent(
                 self.battery_device_id,
                 kind,
@@ -264,30 +281,26 @@ class MoixaCoordinator(DataUpdateCoordinator[MoixaData]):
                 power_watts=power_watts,
             )
         )
-        await self.async_request_refresh()
 
     async def async_edit_schedule_intent(self, index: int, **changes: str | float) -> None:
         """Change fields of an intent slot in the weekly schedule."""
         assert self._client is not None
-        await self.hass.async_add_executor_job(
+        await self._async_write(
             lambda: self._client.edit_schedule_intent(self.battery_device_id, index, **changes)
         )
-        await self.async_request_refresh()
 
     async def async_set_schedule(self, windows: list[ScheduleWindow]) -> None:
         """Replace the weekly schedule with windows given in Home Assistant's time zone."""
         assert self._client is not None
-        await self.hass.async_add_executor_job(
+        await self._async_write(
             lambda: self._client.set_schedule(
                 self.battery_device_id, windows, tz=self.hass.config.time_zone
             )
         )
-        await self.async_request_refresh()
 
     async def async_remove_schedule_slot(self, index: int) -> None:
         """Remove an intent slot from the weekly schedule by index."""
         assert self._client is not None
-        await self.hass.async_add_executor_job(
-            self._client.delete_schedule_intent, self.battery_device_id, index
+        await self._async_write(
+            lambda: self._client.delete_schedule_intent(self.battery_device_id, index)
         )
-        await self.async_request_refresh()

@@ -5,12 +5,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from requests import HTTPError
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.moixa.const import DOMAIN
 from custom_components.moixa.coordinator import MoixaCoordinator
+from custom_components.moixa.moixa_api.exceptions import MoixaAuthError, MoixaError
 from custom_components.moixa.moixa_api.schedule_windows import ScheduleWindow
 
 from .const import MOCK_SITE_ID
@@ -131,6 +133,41 @@ async def test_set_schedule_service(
             ScheduleWindow(start=time(17, 0), end=time(19, 0), kind="idle"),
         ]
     )
+
+
+@pytest.mark.parametrize(
+    ("error", "translation_key"),
+    [
+        (MoixaError("Schedule windows overlap"), "invalid_request"),
+        (MoixaAuthError("Login failed: upstream detail"), "api_error"),
+        (HTTPError("500 Server Error"), "api_error"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("domain", "service", "data"),
+    [
+        (DOMAIN, "set_operation_mode", {"mode": "simple"}),
+        (
+            "select",
+            "select_option",
+            {"entity_id": "select.moixa_gridshare_operation_mode", "option": "simple"},
+        ),
+    ],
+)
+async def test_write_errors_are_translated(
+    hass: HomeAssistant,
+    coordinator: MoixaCoordinator,
+    error: Exception,
+    translation_key: str,
+    domain: str,
+    service: str,
+    data: dict[str, str],
+) -> None:
+    """A failed Moixa write raises a translated Home Assistant error."""
+    coordinator._client.set_device_operation_mode.side_effect = error
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(domain, service, data, blocking=True)
+    assert err.value.translation_key == translation_key
 
 
 async def test_services_without_loaded_entry(

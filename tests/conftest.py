@@ -57,3 +57,9 @@ async def loaded_entry(hass: HomeAssistant) -> MockConfigEntry:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     return entry
+
+
+@pytest.fixture
+def coordinator(loaded_entry: MockConfigEntry) -> MoixaCoordinator:
+    """Return the coordinator of the loaded entry."""
+    return loaded_entry.runtime_data
