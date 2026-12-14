@@ -13,7 +13,6 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -23,7 +22,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import MoixaCoordinator, MoixaData
+from .coordinator import MoixaConfigEntry, MoixaCoordinator, MoixaData
 
 
 def _device_info(coordinator: MoixaCoordinator) -> DeviceInfo:
@@ -203,11 +202,11 @@ _FORECAST_DESCRIPTIONS: tuple[MoixaForecastSensorDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: MoixaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Moixa sensors from a config entry."""
-    coordinator: MoixaCoordinator = entry.runtime_data
+    coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
         MoixaSensor(coordinator, description) for description in _SENSOR_DESCRIPTIONS
     ]

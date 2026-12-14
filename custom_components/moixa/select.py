@@ -5,14 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import MoixaCoordinator
+from .coordinator import MoixaConfigEntry, MoixaCoordinator
 from .moixa_api.schedule_windows import plan_to_windows, utc_offset_minutes
 from .windows import window_to_dict
 
@@ -21,12 +20,11 @@ OPERATION_MODES = ["smart", "schedule", "simple"]
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: MoixaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Moixa select entities from a config entry."""
-    coordinator: MoixaCoordinator = entry.runtime_data
-    async_add_entities([MoixaOperationModeSelect(coordinator)])
+    async_add_entities([MoixaOperationModeSelect(entry.runtime_data)])
 
 
 class MoixaOperationModeSelect(CoordinatorEntity[MoixaCoordinator], SelectEntity):

@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 
 from requests import HTTPError
 
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -95,18 +97,29 @@ def _parse_soc(status: dict) -> float | None:
     return round(float(raw) * 100, 1)
 
 
+type MoixaConfigEntry = ConfigEntry[MoixaCoordinator]
+
+
 class MoixaCoordinator(DataUpdateCoordinator[MoixaData]):
     """Polls the Moixa GridShare API on a fixed interval."""
 
     site_id: str
     battery_device_id: str
 
-    def __init__(self, hass: HomeAssistant, username: str, password: str) -> None:
-        self._username = username
-        self._password = password
+    config_entry: MoixaConfigEntry
+
+    def __init__(self, hass: HomeAssistant, config_entry: MoixaConfigEntry) -> None:
+        self._username = config_entry.data[CONF_USERNAME]
+        self._password = config_entry.data[CONF_PASSWORD]
         self._client: MoixaClient | None = None
         self._soc_history: deque[tuple[datetime, float]] = deque()
-        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=SCAN_INTERVAL)
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=config_entry,
+            name=DOMAIN,
+            update_interval=SCAN_INTERVAL,
+        )
 
     async def _async_setup(self) -> None:
         """Authenticate and discover site/device IDs (called once before first fetch)."""

@@ -4,16 +4,12 @@ from __future__ import annotations
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, PLATFORMS
-from .coordinator import MoixaCoordinator
+from .coordinator import MoixaConfigEntry, MoixaCoordinator
 from .windows import WEEKDAYS, dict_to_window
-
-type MoixaConfigEntry = ConfigEntry[MoixaCoordinator]
 
 _SET_MODE_SCHEMA = vol.Schema({
     vol.Required("mode"): vol.In(["smart", "schedule", "simple"]),
@@ -108,11 +104,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: MoixaConfigEntry) -> bool:
     """Set up Moixa from a config entry."""
-    coordinator = MoixaCoordinator(
-        hass,
-        username=entry.data[CONF_USERNAME],
-        password=entry.data[CONF_PASSWORD],
-    )
+    coordinator = MoixaCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
