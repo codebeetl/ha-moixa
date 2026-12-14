@@ -75,7 +75,7 @@
         "name": "Current Intent",
         "state": {
           "balance": "Balancing",
-          "charge/discharge": "Charging / Discharging",
+          "charge_discharge": "Charging / Discharging",
           "idle": "Idle"
         }
       },

@@ -38,6 +38,27 @@ async def test_intent_sensor_state(
     assert state.state == MOCK_INTENT_SERIES[0]["intent"]["kind"]
 
 
+async def test_intent_sensor_charge_discharge_state(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """A charge/discharge slot is reported as the charge_discharge state."""
+    coordinator: MoixaCoordinator = loaded_entry.runtime_data
+    with patch.object(
+        MoixaCoordinator,
+        "_fetch",
+        return_value=dataclasses.replace(
+            MOCK_MOIXA_DATA, intent_series=MOCK_INTENT_SERIES[-1:]
+        ),
+    ):
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    entity_id = entity_registry.async_get_entity_id("sensor", DOMAIN, _INTENT_UID)
+    assert hass.states.get(entity_id).state == "charge_discharge"
+
+
 async def test_intent_sensor_schedule_attribute(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,

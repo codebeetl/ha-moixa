@@ -278,7 +278,7 @@ class MoixaIntentSensor(MoixaEntity, SensorEntity):
 
     _attr_translation_key = "current_intent"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["balance", "charge/discharge", "idle"]
+    _attr_options = ["balance", "charge_discharge", "idle"]
 
     def __init__(self, coordinator: MoixaCoordinator) -> None:
         """Create the current intent sensor."""
@@ -286,10 +286,12 @@ class MoixaIntentSensor(MoixaEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
+        """Return the current slot's intent kind, with '/' replaced by '_'."""
         series = self._intent_series
         if not series:
             return None
-        return series[0].get("intent", {}).get("kind")
+        kind = series[0].get("intent", {}).get("kind")
+        return kind.replace("/", "_") if kind else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

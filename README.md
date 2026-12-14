@@ -24,7 +24,7 @@ Unofficial Home Assistant integration for the [Moixa](https://www.moixa.com/) Gr
 | Battery Discharging | W | Power flowing out of the battery |
 | Forecast Consumption | W | Predicted home consumption for the next 30-min slot (next 24 h series in `forecast` attribute) |
 | Forecast Solar Production | W | Predicted solar output for the next 30-min slot (next 24 h series in `forecast` attribute) |
-| Current Intent | | What the battery is currently doing: **Balancing**, **Charging / Discharging**, or **Idle** (full 24 h intent schedule in `schedule` attribute) |
+| Current Intent | | What the battery is currently doing: **Balancing**, **Charging / Discharging**, or **Idle**, with states `balance`, `charge_discharge` and `idle` (full 24 h intent schedule in `schedule` attribute) |
 | Solar Production Energy | kWh | Cumulative solar energy generated (resets at 0 on fresh install; persists across HA restarts) |
 | Grid Import Energy | kWh | Cumulative energy drawn from the grid |
 | Grid Export Energy | kWh | Cumulative energy exported to the grid |
