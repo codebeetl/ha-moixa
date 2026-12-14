@@ -92,7 +92,7 @@ trigger:
     entity_id: sensor.moixa_gridshare_battery_state_of_charge
     below: 10
 action:
-  - service: notify.mobile_app
+  - action: notify.mobile_app
     data:
       message: "Moixa battery below 10% - grid import likely soon."
 ```
@@ -105,7 +105,7 @@ trigger:
     entity_id: sensor.moixa_gridshare_grid_export
     above: 100
 action:
-  - service: notify.mobile_app
+  - action: notify.mobile_app
     data:
       message: "Exporting {{ states('sensor.moixa_gridshare_grid_export') }} W to the grid."
 ```
@@ -117,7 +117,7 @@ trigger:
   - platform: time
     at: "06:00:00"
 action:
-  - service: select.select_option
+  - action: select.select_option
     target:
       entity_id: select.moixa_gridshare_operation_mode
     data:
@@ -128,7 +128,9 @@ action:
 
 ## Services (Actions)
 
-These services are registered under the `moixa` domain and are available in **Developer Tools -> Actions** and in automations.
+These services are registered under the `moixa` domain and are available in **Developer Tools -> Actions** and in automations. Each call applies to every loaded Moixa account.
+
+A call fails with an error when no Moixa account is loaded, when Moixa rejects the request, or when the Moixa API cannot be reached. The API error details go to the Home Assistant log.
 
 ### `moixa.set_operation_mode`
 
@@ -195,7 +197,7 @@ Charge from 01:30 to 05:00 every day and hold the battery idle on weekday evenin
 
 ```yaml
 action:
-  - service: moixa.set_schedule
+  - action: moixa.set_schedule
     data:
       windows:
         - start: "01:30"
@@ -219,13 +221,13 @@ automation:
       - platform: time
         at: "00:30:00"
     action:
-      - service: moixa.add_schedule_intent
+      - action: moixa.add_schedule_intent
         data:
           kind: "charge/discharge"
           duration_minutes: 90
           power_watts: 2000
           soc_max: 1.0
-      - service: moixa.set_operation_mode
+      - action: moixa.set_operation_mode
         data:
           mode: schedule
 
@@ -234,7 +236,7 @@ automation:
       - platform: time
         at: "02:00:00"
     action:
-      - service: moixa.set_operation_mode
+      - action: moixa.set_operation_mode
         data:
           mode: smart
 ```
@@ -289,11 +291,12 @@ To trigger a release, just push to `main`. For a minor or major bump, manually e
 
 ```
 custom_components/moixa/
-    __init__.py          # entry setup / teardown
+    __init__.py          # action registration, entry setup / teardown
     config_flow.py       # credentials UI flow
     const.py             # domain, platforms, poll interval
     coordinator.py       # DataUpdateCoordinator + JTS parser
     diagnostics.py       # diagnostics support
+    entity.py            # base entity: device info and unique ids
     manifest.json        # HA / HACS metadata
     select.py            # operation mode select entity
     sensor.py            # power sensors, forecast sensors, intent sensor, energy sensors
@@ -316,6 +319,11 @@ tests/
     test_soc_prediction.py   # SOC rate and limit time calculations
     test_soc_sensors.py      # SOC rate and limit time sensor tests
     test_services.py         # service call tests
+.github/workflows/
+    ci.yml                   # tests, version bump and release
+    hacs.yml                 # HACS validation
+    hassfest.yml             # Home Assistant manifest validation
+    sync-library.yml         # nightly moixa_api sync
 ```
 
 ---
