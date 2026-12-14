@@ -48,6 +48,7 @@ class MoixaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Moixa."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     async def _async_validate(self, username: str, password: str) -> tuple[str | None, str | None]:
         """Log in and return the site id, or an error key when the login fails."""

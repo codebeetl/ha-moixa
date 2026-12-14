@@ -6,6 +6,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.moixa.const import DOMAIN
 from custom_components.moixa.coordinator import MoixaCoordinator
@@ -25,6 +26,16 @@ async def test_setup_and_unload(
     await hass.async_block_till_done()
 
     assert loaded_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_migration_reports_intent_state_rename(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry
+) -> None:
+    """Migrating an older entry raises a Repairs issue about the intent state rename."""
+    assert loaded_entry.minor_version == 2
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "intent_state_renamed")
+    assert issue is not None
+    assert issue.severity is ir.IssueSeverity.WARNING
 
 
 async def test_runtime_data_is_coordinator(

@@ -106,6 +106,12 @@
       }
     }
   },
+  "issues": {
+    "intent_state_renamed": {
+      "title": "Moixa Current Intent state renamed",
+      "description": "The Current Intent sensor now reports `charge_discharge` instead of `charge/discharge`. Update any automations, scripts or templates that compare against the old state. Dismiss this message once they are updated."
+    }
+  },
   "exceptions": {
     "no_loaded_entries": {
       "message": "No Moixa account is loaded."

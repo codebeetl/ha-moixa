@@ -6,7 +6,7 @@ import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PLATFORMS
@@ -117,6 +117,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: MoixaConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: MoixaConfigEntry) -> bool:
+    """Migrate an entry to minor version 2, reporting the intent state rename."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            "intent_state_renamed",
+            is_fixable=False,
+            is_persistent=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="intent_state_renamed",
+        )
+        hass.config_entries.async_update_entry(entry, minor_version=2)
     return True
 
 
