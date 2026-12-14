@@ -347,6 +347,11 @@ class MoixaEnergySensor(MoixaEntity, SensorEntity, RestoreEntity):
                 pass
 
     @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Keep the accumulated total when the entity_id changes in place."""
+        super().async_entity_id_changed(old_entity_id)
+
+    @callback
     def _handle_coordinator_update(self) -> None:
         if self.coordinator.last_update_success and self.coordinator.data is not None:
             current_watts = self.entity_description.value_fn(self.coordinator.data)
