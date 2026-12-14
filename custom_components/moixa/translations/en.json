@@ -105,5 +105,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "no_loaded_entries": {
+      "message": "No Moixa account is loaded."
+    }
   }
 }

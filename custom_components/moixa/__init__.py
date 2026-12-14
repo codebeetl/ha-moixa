@@ -5,7 +5,9 @@ from __future__ import annotations
 import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PLATFORMS
 from .coordinator import MoixaConfigEntry, MoixaCoordinator
@@ -57,15 +59,21 @@ _REMOVE_SLOT_SCHEMA = vol.Schema({
 })
 
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
 def _loaded_coordinators(hass: HomeAssistant) -> list[MoixaCoordinator]:
-    return [
-        entry.runtime_data
-        for entry in hass.config_entries.async_entries(DOMAIN)
-        if hasattr(entry, "runtime_data")
-    ]
+    """Return the coordinators of all loaded entries, or raise if none is loaded."""
+    entries: list[MoixaConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_loaded_entries"
+        )
+    return [entry.runtime_data for entry in entries]
 
 
-def _register_services(hass: HomeAssistant) -> None:
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the Moixa actions."""
     async def handle_set_operation_mode(call: ServiceCall) -> None:
         for coordinator in _loaded_coordinators(hass):
             await coordinator.async_set_operation_mode(call.data["mode"])
@@ -100,6 +108,7 @@ def _register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "edit_schedule_intent", handle_edit_schedule_intent, schema=_EDIT_INTENT_SCHEMA)
     hass.services.async_register(DOMAIN, "set_schedule", handle_set_schedule, schema=_SET_SCHEDULE_SCHEMA)
     hass.services.async_register(DOMAIN, "remove_schedule_slot", handle_remove_schedule_slot, schema=_REMOVE_SLOT_SCHEMA)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MoixaConfigEntry) -> bool:
@@ -108,23 +117,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MoixaConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    if not hass.services.has_service(DOMAIN, "set_operation_mode"):
-        _register_services(hass)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MoixaConfigEntry) -> bool:
     """Unload a config entry."""
-    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
-        remaining = [
-            e for e in hass.config_entries.async_entries(DOMAIN)
-            if e.entry_id != entry.entry_id
-        ]
-        if not remaining:
-            hass.services.async_remove(DOMAIN, "set_operation_mode")
-            hass.services.async_remove(DOMAIN, "add_schedule_intent")
-            hass.services.async_remove(DOMAIN, "edit_schedule_intent")
-            hass.services.async_remove(DOMAIN, "set_schedule")
-            hass.services.async_remove(DOMAIN, "remove_schedule_slot")
-    return unloaded
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

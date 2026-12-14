@@ -3,9 +3,11 @@
 from datetime import time
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.moixa.const import DOMAIN
 from custom_components.moixa.coordinator import MoixaCoordinator
@@ -131,11 +133,16 @@ async def test_set_schedule_service(
     )
 
 
-async def test_services_removed_on_unload(
+async def test_services_without_loaded_entry(
     hass: HomeAssistant, loaded_entry: MockConfigEntry
 ) -> None:
-    """Services are unregistered when the last entry is unloaded."""
+    """Services stay registered after unload and refuse calls with no loaded entry."""
     await hass.config_entries.async_unload(loaded_entry.entry_id)
     await hass.async_block_till_done()
     for service in SERVICES:
-        assert not hass.services.has_service(DOMAIN, service)
+        assert hass.services.has_service(DOMAIN, service)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, "set_operation_mode", {"mode": "smart"}, blocking=True
+        )
+    assert err.value.translation_key == "no_loaded_entries"
