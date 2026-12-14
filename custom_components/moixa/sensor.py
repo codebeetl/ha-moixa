@@ -15,23 +15,14 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
 from .coordinator import MoixaConfigEntry, MoixaCoordinator, MoixaData
+from .entity import MoixaEntity
 
-
-def _device_info(coordinator: MoixaCoordinator) -> DeviceInfo:
-    return DeviceInfo(
-        identifiers={(DOMAIN, coordinator.site_id)},
-        name="Moixa GridShare",
-        manufacturer="Moixa",
-        model="Smart Battery",
-    )
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -203,7 +194,7 @@ _FORECAST_DESCRIPTIONS: tuple[MoixaForecastSensorDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MoixaConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Moixa sensors from a config entry."""
     coordinator = entry.runtime_data
@@ -221,10 +212,9 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class MoixaSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
+class MoixaSensor(MoixaEntity, SensorEntity):
     """A single Moixa sensor backed by the coordinator."""
 
-    _attr_has_entity_name = True
     entity_description: MoixaSensorEntityDescription
 
     def __init__(
@@ -232,10 +222,9 @@ class MoixaSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
         coordinator: MoixaCoordinator,
         description: MoixaSensorEntityDescription,
     ) -> None:
-        super().__init__(coordinator)
+        """Create the sensor for one description."""
+        super().__init__(coordinator, description.key)
         self.entity_description = description
-        self._attr_unique_id = f"{coordinator.site_id}_{description.key}"
-        self._attr_device_info = _device_info(coordinator)
 
     @property
     def native_value(self) -> float | datetime | None:
@@ -244,10 +233,9 @@ class MoixaSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
         return self.entity_description.value_fn(self.coordinator.data)
 
 
-class MoixaForecastSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
+class MoixaForecastSensor(MoixaEntity, SensorEntity):
     """Forecast sensor: state = next 30-min slot, attribute = full 24h series."""
 
-    _attr_has_entity_name = True
     entity_description: MoixaForecastSensorDescription
 
     def __init__(
@@ -255,10 +243,9 @@ class MoixaForecastSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
         coordinator: MoixaCoordinator,
         description: MoixaForecastSensorDescription,
     ) -> None:
-        super().__init__(coordinator)
+        """Create the forecast sensor for one description."""
+        super().__init__(coordinator, description.key)
         self.entity_description = description
-        self._attr_unique_id = f"{coordinator.site_id}_{description.key}"
-        self._attr_device_info = _device_info(coordinator)
 
     @property
     def native_value(self) -> float | None:
@@ -286,18 +273,16 @@ class MoixaForecastSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
         return self.coordinator.data.forecasts
 
 
-class MoixaIntentSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
+class MoixaIntentSensor(MoixaEntity, SensorEntity):
     """Sensor showing the current battery intent (balance/charge/discharge/idle)."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = "current_intent"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["balance", "charge/discharge", "idle"]
 
     def __init__(self, coordinator: MoixaCoordinator) -> None:
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.site_id}_current_intent"
-        self._attr_device_info = _device_info(coordinator)
+        """Create the current intent sensor."""
+        super().__init__(coordinator, "current_intent")
 
     @property
     def native_value(self) -> str | None:
@@ -320,7 +305,7 @@ class MoixaIntentSensor(CoordinatorEntity[MoixaCoordinator], SensorEntity):
         return self.coordinator.data.intent_series
 
 
-class MoixaEnergySensor(CoordinatorEntity[MoixaCoordinator], SensorEntity, RestoreEntity):
+class MoixaEnergySensor(MoixaEntity, SensorEntity, RestoreEntity):
     """Cumulative energy sensor that integrates watts over time between coordinator polls.
 
     Uses trapezoidal approximation. State persists across restarts via RestoreEntity.
@@ -328,7 +313,6 @@ class MoixaEnergySensor(CoordinatorEntity[MoixaCoordinator], SensorEntity, Resto
     after an outage.
     """
 
-    _attr_has_entity_name = True
     entity_description: MoixaSensorEntityDescription
 
     def __init__(
@@ -336,10 +320,9 @@ class MoixaEnergySensor(CoordinatorEntity[MoixaCoordinator], SensorEntity, Resto
         coordinator: MoixaCoordinator,
         description: MoixaSensorEntityDescription,
     ) -> None:
-        super().__init__(coordinator)
+        """Create the energy sensor for one description, starting at zero."""
+        super().__init__(coordinator, description.key)
         self.entity_description = description
-        self._attr_unique_id = f"{coordinator.site_id}_{description.key}"
-        self._attr_device_info = _device_info(coordinator)
         self._accumulated_kwh: float = 0.0
         self._attr_native_value = 0.0
         self._last_update: datetime | None = None
