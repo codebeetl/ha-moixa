@@ -49,6 +49,19 @@ class MoixaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    async def _async_validate(self, username: str, password: str) -> tuple[str | None, str | None]:
+        """Log in and return the site id, or an error key when the login fails."""
+        try:
+            site_id = await self.hass.async_add_executor_job(_do_login, username, password)
+        except MoixaAuthError:
+            return None, "invalid_auth"
+        except MoixaError:
+            return None, "cannot_connect"
+        except Exception:
+            _LOGGER.exception("Unexpected error during Moixa login")
+            return None, "unknown"
+        return site_id, None
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -56,19 +69,11 @@ class MoixaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            try:
-                site_id = await self.hass.async_add_executor_job(
-                    _do_login,
-                    user_input[CONF_USERNAME],
-                    user_input[CONF_PASSWORD],
-                )
-            except MoixaAuthError:
-                errors["base"] = "invalid_auth"
-            except MoixaError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error during Moixa setup")
-                errors["base"] = "unknown"
+            site_id, error = await self._async_validate(
+                user_input[CONF_USERNAME], user_input[CONF_PASSWORD]
+            )
+            if error:
+                errors["base"] = error
             else:
                 await self.async_set_unique_id(site_id)
                 self._abort_if_unique_id_configured()
@@ -91,19 +96,11 @@ class MoixaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
 
         if user_input is not None:
-            try:
-                site_id = await self.hass.async_add_executor_job(
-                    _do_login,
-                    user_input[CONF_USERNAME],
-                    user_input[CONF_PASSWORD],
-                )
-            except MoixaAuthError:
-                errors["base"] = "invalid_auth"
-            except MoixaError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error during Moixa reconfigure")
-                errors["base"] = "unknown"
+            site_id, error = await self._async_validate(
+                user_input[CONF_USERNAME], user_input[CONF_PASSWORD]
+            )
+            if error:
+                errors["base"] = error
             else:
                 existing = self.hass.config_entries.async_entry_for_domain_unique_id(
                     DOMAIN, site_id
@@ -143,25 +140,15 @@ class MoixaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
 
         if user_input is not None:
-            try:
-                await self.hass.async_add_executor_job(
-                    _do_login,
-                    entry.data[CONF_USERNAME],
-                    user_input[CONF_PASSWORD],
-                )
-            except MoixaAuthError:
-                errors["base"] = "invalid_auth"
-            except MoixaError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error during Moixa reauth")
-                errors["base"] = "unknown"
+            _, error = await self._async_validate(
+                entry.data[CONF_USERNAME], user_input[CONF_PASSWORD]
+            )
+            if error:
+                errors["base"] = error
             else:
-                self.hass.config_entries.async_update_entry(
-                    entry, data={**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
                 )
-                await self.hass.config_entries.async_reload(entry.entry_id)
-                return self.async_abort(reason="reauth_successful")
 
         return self.async_show_form(
             step_id="reauth_confirm",
