@@ -17,7 +17,7 @@ dependencies = [
 test = [
     "pytest>=9.0.3",
     "pytest-asyncio>=1.4.0",
-    "pytest-homeassistant-custom-component>=0.13.373",
+    "pytest-homeassistant-custom-component>=0.13.375",
     "syrupy>=6.1.1",
 ]
 
